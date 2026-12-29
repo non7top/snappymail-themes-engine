@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/non7top/snappymail-themes-engine/compare/v0.1.0...v0.1.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* show the date on rows when date groups are merged ([cea9402](https://github.com/non7top/snappymail-themes-engine/commit/cea94028a5480f5a5dc4e13bc27531f80ed1a30e))
+* show the date on rows when date groups are merged ([64d67cd](https://github.com/non7top/snappymail-themes-engine/commit/64d67cde2e2f265f037a891d4943c47ff87e4b9e))
+
 ## 0.1.0 (2026-12-29)
 
 
