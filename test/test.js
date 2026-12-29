@@ -1,0 +1,81 @@
+const puppeteer = require('/project/node_modules/puppeteer');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function check(ok, what) {
+	console.log((ok ? 'PASS ' : 'FAIL ') + what);
+	ok || (process.exitCode = 1);
+}
+
+(async () => {
+	const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
+	const page = await browser.newPage();
+	await page.setViewport({ width: 1200, height: 750 });
+	const dismiss = async () => {
+		await sleep(1500);
+		// a new account is asked for its identity first
+		await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.querySelector('.close')?.click()));
+		await sleep(1000);
+		await page.evaluate(() => [...document.querySelectorAll('dialog[open] .btn')].find(b => 'Yes' === b.textContent.trim())?.click());
+		await sleep(1000);
+	};
+	await page.goto('http://web:8000/', { waitUntil: 'domcontentloaded' });
+	await page.waitForSelector('input[type=password]', { visible: true });
+	await sleep(1000);
+	await page.type('input[name=Email]', 'test@example.test');
+	await page.type('input[type=password]', 'pass');
+	await page.keyboard.press('Enter');
+	await page.waitForSelector('.messageListItem', { visible: true, timeout: 30000 });
+	await dismiss();
+
+	const openMenu = async () => {
+		await page.click('#top-system-dropdown-id');
+		await page.waitForSelector('select.layout-select', { visible: true, timeout: 10000 });
+	};
+	await openMenu();
+	await page.click('select.layout-select');
+	await sleep(500);
+	check(await page.$eval('select.layout-select', s => !!s.offsetParent), 'menu stays open on a click in the select');
+	const fits = await page.$$eval('.themes-engine select', selects => selects.every(s => {
+		const box = s.getBoundingClientRect(), menu = s.closest('menu').getBoundingClientRect();
+		return box.left >= menu.left && box.right <= menu.right;
+	}));
+	check(fits, 'the selects fit inside the menu');
+	// close the select's own list, keep the menu
+	await page.$eval('select.layout-select', s => s.blur());
+	await sleep(300);
+	await page.screenshot({ path: '/shots/menu.png' });
+
+	const attributes = () => page.evaluate(() => [...document.documentElement.attributes]
+		.filter(a => a.name.startsWith('data-engine-')).map(a => `${a.name}=${a.value}`).join());
+	check('data-engine-density=comfortable' === await attributes(), 'only the valid option is applied, at its default');
+	// "x\"y" is one bad word and is dropped
+	check('comfortable,compact' === await page.$$eval('select.engine-option option', o => o.map(x => x.value).join()), 'bad values are dropped');
+	await page.select('select.engine-option', 'compact');
+	check('data-engine-density=compact' === await attributes(), 'choosing an option sets the attribute');
+	check('solid' === await page.evaluate(() => getComputedStyle(document.body).outlineStyle), 'the theme reacts to it');
+	await page.reload({ waitUntil: 'domcontentloaded' });
+	await page.waitForSelector('.messageListItem', { visible: true, timeout: 30000 });
+	await dismiss();
+	check('data-engine-density=compact' === await attributes(), 'the choice survives a reload');
+	await openMenu();
+	// what SnappyMail does on a theme switch: the style element gets the other theme's CSS
+	const css = await page.$eval('#app-theme-style', s => s.textContent);
+	await page.$eval('#app-theme-style', s => s.textContent = ':root { color-scheme: light dark; }');
+	await sleep(200);
+	check('' === await attributes() && !await page.$('select.engine-option'), 'a theme without options clears them');
+	await page.$eval('#app-theme-style', (s, text) => s.textContent = text, css);
+	await sleep(200);
+	check('data-engine-density=compact' === await attributes(), 'the options come back with their theme');
+
+	for (const [value, name, cls] of [['2', 'horizontal', 'sm-msgView-bottom'], ['0', 'none', ''], ['1', 'vertical', 'sm-msgView-side']]) {
+		await Promise.all([page.waitForNavigation(), page.select('select.layout-select', value)]);
+		await page.waitForSelector('.messageListItem', { visible: true, timeout: 30000 });
+		await dismiss();
+		const found = await page.evaluate(() => ['sm-msgView-side', 'sm-msgView-bottom']
+			.filter(c => document.documentElement.classList.contains(c)).join());
+		check(found === cls, `layout switched to ${name}`);
+		await openMenu();
+		check(value === await page.$eval('select.layout-select', s => s.value), `select shows ${name}`);
+	}
+	await browser.close();
+})().catch(e => { console.log('FAIL ' + e.message); process.exit(1); });
