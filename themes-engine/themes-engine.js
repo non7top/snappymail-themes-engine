@@ -157,6 +157,9 @@
 				? regroup(groups.flatMap(group => group.messages), min)
 				: groups;
 		});
+		// a merged header no longer gives the day, so each row must
+		const format = view.timeFormat;
+		view.timeFormat = ko.computed(() => groupMin() ? 'AUTO' : format());
 		apply();
 		new MutationObserver(schedule).observe(document.body,
 			{ childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'title'] });

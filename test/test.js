@@ -47,6 +47,8 @@ function check(ok, what) {
 	// yesterday and 3 days old are too few, so they join the month
 	const shown = await labels();
 	check('today,this month' === shown && '1,5' === counts, `short date groups fold into a wider one: ${shown} (${counts})`);
+	const oldest = await page.$$eval('.messageListItem time', times => times[times.length - 1].textContent);
+	check(!/^\d{1,2}:\d\d/.test(oldest), `older rows show their date: ${oldest}`);
 	const mark = name => page.evaluate(n => document.documentElement.getAttribute(n), name);
 	check('inbox' === await mark('data-mail-folder'), 'the folder is marked');
 	check('0' === await mark('data-mail-selection'), 'nothing is selected');
