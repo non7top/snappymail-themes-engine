@@ -3,6 +3,7 @@
   "packages": {
     ".": {
       "release-type": "simple",
+      "initial-version": "0.1.0",
       "extra-label": "RELEASE",
       "bump-minor-pre-major": true,
       "extra-files": [{"type": "generic", "path": "themes-engine/index.php"}],
