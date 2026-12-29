@@ -41,10 +41,11 @@ browser. Names and values are `a-z`, `0-9` and `-`, starting with a letter.
   a theme package, and this plugin reads nothing from a theme but the names and
   values above. A theme installed by hand is not checked.
 - The plugin adds no server actions; its PHP only loads its script.
-- CSS itself can still hide or relabel things, and can load images from other
-  hosts, because SnappyMail allows remote images for mail. To close that, set
-  `use_local_proxy_for_external_images = On` in the `[labs]` section of
-  `application.ini`: the browser then refuses every outside image.
+- CSS itself can still hide or relabel things.
+- SnappyMail's content security policy keeps CSS from loading images from other
+  hosts as long as `use_local_proxy_for_external_images` in the `[labs]` section
+  of `application.ini` is on (the default). Turning it off, adding hosts in
+  `content_security_policy` or enabling debug mode loosens this.
 
 ## Install
 
