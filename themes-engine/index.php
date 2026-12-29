@@ -4,7 +4,7 @@ class ThemesEnginePlugin extends \RainLoop\Plugins\AbstractPlugin
 {
 	const
 		NAME        = 'Themes engine',
-		VERSION     = '0.1.0', // x-release-please-version
+		VERSION     = '0.1.1', // x-release-please-version
 		AUTHOR      = 'non7top',
 		URL         = 'https://github.com/non7top/snappymail-themes-engine',
 		LICENSE     = 'Apache-2.0',
