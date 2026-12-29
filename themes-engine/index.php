@@ -10,7 +10,7 @@ class ThemesEnginePlugin extends \RainLoop\Plugins\AbstractPlugin
 		LICENSE     = 'Apache-2.0',
 		REQUIRED    = '2.36.0',
 		CATEGORY    = 'General',
-		DESCRIPTION = 'Layout buttons in the account menu, and the display options a theme declares.';
+		DESCRIPTION = 'Layout buttons in the account menu, plus the options, marks and date grouping a theme asks for.';
 
 	public function Init(): void
 	{

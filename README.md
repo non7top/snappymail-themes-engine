@@ -30,6 +30,35 @@ The plugin shows a row of buttons for each in the account menu and sets
 `data-engine-<name>="<value>"` on `<html>`. The choice is kept per theme in the
 browser. Names and values are `a-z`, `0-9` and `-`, starting with a letter.
 
+## Marks and date grouping
+
+A theme that asks for nothing gets nothing. It asks in the same CSS:
+
+```css
+:root {
+	--engine-marks: "folder selection sender";
+	--engine-group-min: "3";
+}
+```
+
+| mark | what appears | where |
+|---|---|---|
+| `folder` | `data-mail-folder="inbox"`, `sent`, `drafts`, `junk`, `trash`, `archive` or `other` | `<html>` |
+| `selection` | `data-mail-selection="0"` and up: the messages the toolbar buttons would act on | `<html>` |
+| `sender` | `data-mail-initial="A"` and `data-mail-hue="0"` to `"7"` | each `.senderParent` |
+
+With `--engine-group-min` set, the date headers of a list grouped by SnappyMail
+become today, yesterday, this week, this month, this year and earlier years.
+Today always stands alone. Another recent group with fewer messages than the
+number joins the next wider one. Clicking a header searches its dates. It counts
+the messages on the page shown.
+
+Both are read after the theme's options are applied, so an option can switch them:
+
+```css
+html[data-engine-grouping="daily"] { --engine-group-min: "0"; }
+```
+
 ## What can change what
 
 | | can change |

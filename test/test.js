@@ -9,14 +9,19 @@ function check(ok, what) {
 (async () => {
 	const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
 	const page = await browser.newPage();
+	page.on('pageerror', e => check(false, 'no script errors: ' + e.message));
 	await page.setViewport({ width: 1200, height: 750 });
 	const dismiss = async () => {
-		await sleep(1500);
-		// a new account is asked for its identity first
-		await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.querySelector('.close')?.click()));
-		await sleep(1000);
-		await page.evaluate(() => [...document.querySelectorAll('dialog[open] .btn')].find(b => 'Yes' === b.textContent.trim())?.click());
-		await sleep(1000);
+		// a new account is asked for its identity first, sometimes late
+		await page.waitForSelector('dialog[open]', { timeout: 5000 }).catch(() => 0);
+		for (let i = 0; 5 > i && await page.$('dialog[open]'); ++i) {
+			await sleep(500);
+			await page.evaluate(() => {
+				const yes = [...document.querySelectorAll('dialog[open] .btn')].find(b => 'Yes' === b.textContent.trim());
+				yes ? yes.click() : document.querySelector('dialog[open] .close')?.click();
+			});
+			await sleep(1000);
+		}
 	};
 	await page.goto('http://web:8000/', { waitUntil: 'domcontentloaded' });
 	await page.waitForSelector('input[type=password]', { visible: true });
@@ -26,6 +31,44 @@ function check(ok, what) {
 	await page.keyboard.press('Enter');
 	await page.waitForSelector('.messageListItem', { visible: true, timeout: 30000 });
 	await dismiss();
+
+	// a saved identity stops the popup that otherwise follows every load
+	await page.evaluate(() => new Promise(done => rl.app.Remote.request('IdentityUpdate', done, { Id: '', Email: 'test@example.test', Name: 'Test' })));
+	await page.evaluate(() => new Promise(done => rl.app.Remote.request('SystemFoldersUpdate', done, { trash: 'Trash' })));
+	await page.evaluate(() => new Promise(done => rl.app.Remote.saveSettings(done, { listGrouped: 1 })));
+	await page.reload({ waitUntil: 'domcontentloaded' });
+	await page.waitForSelector('.groupLabel', { visible: true, timeout: 30000 });
+	await dismiss();
+	const labels = () => page.$$eval('.groupLabel', e => e.map(x => x.textContent).join());
+	const counts = await page.$eval('.messageListPlace', list => [...list.children].reduce((all, e) => {
+		e.matches('.groupLabel') ? all.push(0) : e.matches('.messageListItem') && all[all.length - 1]++;
+		return all;
+	}, []).join());
+	// yesterday and 3 days old are too few, so they join the month
+	const shown = await labels();
+	check('today,this month' === shown && '1,5' === counts, `short date groups fold into a wider one: ${shown} (${counts})`);
+	const mark = name => page.evaluate(n => document.documentElement.getAttribute(n), name);
+	check('inbox' === await mark('data-mail-folder'), 'the folder is marked');
+	check('0' === await mark('data-mail-selection'), 'nothing is selected');
+	check('A' === await page.$eval('.senderParent', e => e.dataset.mailInitial)
+		&& /^[0-7]$/.test(await page.$eval('.senderParent', e => e.dataset.mailHue)), 'senders are marked');
+	await page.click('.messageListItem .checkboxMessage');
+	await sleep(300);
+	check('1' === await mark('data-mail-selection'), 'checking a message is counted');
+	await page.click('.messageListItem .checkboxMessage');
+	await sleep(300);
+
+	const rows = () => page.$$eval('.messageListItem', e => e.length);
+	await Promise.all([sleep(3000), page.$$('.groupLabel').then(headers => headers[headers.length - 1].click())]);
+	check(5 === await rows(), `a merged header searches its dates: ${await rows()} of 5, ${await page.evaluate(() => location.hash)}`);
+	await page.evaluate(() => location.hash = '#/mailbox/INBOX');
+	await sleep(2000);
+	await page.click('.b-folders a[data-icon="\u{1F5D1}"]');
+	await sleep(2000);
+	check('trash' === await mark('data-mail-folder'), 'the trash folder is marked');
+	await page.screenshot({ path: '/shots/trash.png' });
+	await page.evaluate(() => location.hash = '#/mailbox/INBOX');
+	await sleep(2000);
 
 	const openMenu = async () => {
 		await page.click('#top-system-dropdown-id');
@@ -59,10 +102,15 @@ function check(ok, what) {
 	await page.$eval('#app-theme-style', s => s.textContent = ':root { color-scheme: light dark; }');
 	await sleep(200);
 	check('' === await attributes() && !await page.$('.engine-option'), 'a theme without options clears them');
+	const headers = await page.$$eval('.groupLabel', e => e.length);
+	check(null === await mark('data-mail-folder') && !await page.$('[data-mail-initial]')
+		&& 4 === headers, 'a theme asking for nothing gets no marks and daily groups');
 	await page.$eval('#app-theme-style', (s, text) => s.textContent = text, css);
 	await sleep(200);
 	check('data-engine-density=compact' === await attributes(), 'the options come back with their theme');
 
+	// an opened message survives reloads in the address and hides the list without a split
+	await page.evaluate(() => location.hash = '#/mailbox/INBOX');
 	for (const [value, name, cls] of [['2', 'horizontal', 'sm-msgView-bottom'], ['0', 'none', ''], ['1', 'vertical', 'sm-msgView-side']]) {
 		await Promise.all([page.waitForNavigation(), page.click(`.layout-toggle button[data-value="${value}"]`)]);
 		await page.waitForSelector('.messageListItem', { visible: true, timeout: 30000 });

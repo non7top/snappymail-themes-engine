@@ -34,6 +34,8 @@ cat > "$WORK/snappymail/themes/probe/styles.css" <<'EOF'
 	--engine-options: "density Bad<name single";
 	--engine-option-density: "comfortable compact x\"y";
 	--engine-option-single: "only";
+	--engine-marks: "folder selection sender";
+	--engine-group-min: "3";
 }
 html[data-engine-density="compact"] body { outline: 3px solid red; }
 EOF
@@ -42,7 +44,12 @@ mkdir -p "$D/plugins"
 tar xzf "$here/../dist/themes-engine-0.0.0.tgz" -C "$D/plugins"
 sed -i '/^\[plugins\]/,/^\[/{s/^enable = .*/enable = On/;s/^enabled_list = .*/enabled_list = "themes-engine"/}' "$D/configs/application.ini"
 
-printf 'Date: Mon, 28 Dec 2026 11:30:00 +0000\r\nFrom: Anna <anna@example.test>\r\nTo: test@example.test\r\nSubject: Draft of the January plan\r\n\r\nPlease look.\r\n' |
-	compose exec -T dovecot doveadm save -u test@example.test -m INBOX
+compose exec -T dovecot doveadm mailbox create -u test@example.test -s Trash
+# days old: one each today, yesterday and 3 days, then three 10 days old
+for age in 0 1 3 10 10 10; do
+	printf 'Date: %s\r\nFrom: Anna <anna@example.test>\r\nTo: test@example.test\r\nSubject: %s days old\r\n\r\nPlease look.\r\n' \
+		"$(LC_ALL=C date -R -d "$age days ago")" "$age" |
+		compose exec -T dovecot doveadm save -u test@example.test -m INBOX
+done
 
 timeout 120 docker compose -f "$here/compose.yml" run --rm -T browser
