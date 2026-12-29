@@ -28,52 +28,79 @@
 		return options;
 	};
 
-	const newSelect = (className, title, choices, current) => {
-		const select = document.createElement('select');
-		select.className = className;
-		select.style.cssText = 'width:100%;margin:2px 0';
-		select.title = title;
-		select.setAttribute('aria-label', title);
-		choices.forEach(([value, text]) => select.add(new Option(text, value, value === current, value === current)));
-		return select;
+	// the markup of the light/dark buttons, so a theme styles these the same way
+	const buttonRow = (className, title, choices, current, choose) => {
+		const row = document.createElement('div');
+		row.className = className;
+		row.style.cssText = 'display:flex;gap:4px';
+		row.setAttribute('role', 'group');
+		row.setAttribute('aria-label', title);
+		const buttons = choices.map(([value, text, icon]) => {
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.tabIndex = -1;
+			button.dataset.value = value;
+			button.style.flex = '1';
+			button.title = text;
+			button.setAttribute('aria-label', text);
+			if (icon) {
+				button.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+					+ ' stroke-width="2" style="vertical-align:middle"><rect x="3" y="4" width="18" height="16" rx="2"/>'
+					+ icon + '</svg>';
+			} else {
+				button.textContent = text;
+			}
+			button.addEventListener('click', () => value !== current && choose(value, mark, row));
+			return button;
+		});
+		const mark = value => {
+			current = value;
+			buttons.forEach(button => {
+				const active = button.dataset.value === value;
+				button.classList.toggle('active', active);
+				button.setAttribute('aria-pressed', active);
+			});
+		};
+		mark(current);
+		row.append(...buttons);
+		return row;
 	};
 
-	const layoutSelect = () => {
-		const
-			current = String(rl.settings.get('Layout')),
-			select = newSelect('layout-select', rl.i18n('SETTINGS_GENERAL/LAYOUT', null, 'Layout'), [
-				['0', rl.i18n('SETTINGS_GENERAL/LAYOUT_NO_SPLIT')],
-				['1', rl.i18n('SETTINGS_GENERAL/LAYOUT_VERTICAL_SPLIT')],
-				['2', rl.i18n('SETTINGS_GENERAL/LAYOUT_HORIZONTAL_SPLIT')]
-			], current);
-		// phones always show one pane
-		select.classList.add('hide-mobile');
-		select.addEventListener('change', () => {
-			select.disabled = true;
+	const layoutRow = () => {
+		const row = buttonRow('layout-toggle', rl.i18n('SETTINGS_GENERAL/LAYOUT', null, 'Layout'), [
+			['0', rl.i18n('SETTINGS_GENERAL/LAYOUT_NO_SPLIT'), ' '],
+			['1', rl.i18n('SETTINGS_GENERAL/LAYOUT_VERTICAL_SPLIT'), '<path d="M10 4v16"/>'],
+			['2', rl.i18n('SETTINGS_GENERAL/LAYOUT_HORIZONTAL_SPLIT'), '<path d="M3 11h18"/>']
+		], String(rl.settings.get('Layout')), (value, mark, group) => {
+			group.querySelectorAll('button').forEach(button => button.disabled = true);
 			rl.app.Remote.saveSettings(error => {
 				if (error) {
-					select.value = current;
-					select.disabled = false;
+					group.querySelectorAll('button').forEach(button => button.disabled = false);
 				} else {
 					// the running app keeps the old layout in its own store
 					location.reload();
 				}
-			}, { Layout: Number(select.value) });
+			}, { Layout: Number(value) });
 		});
-		return select;
+		// phones always show one pane; the wrapper, as a theme may set display on the row itself
+		const wrap = document.createElement('section');
+		wrap.className = 'hide-mobile';
+		wrap.append(row);
+		return wrap;
 	};
 
-	const optionSelect = ({ name, values, value }) => {
-		const select = newSelect('engine-option', label(name), values.map(v => [v, `${label(name)}: ${label(v)}`]), value);
-		select.addEventListener('change', () => {
+	const optionRow = ({ name, values, value }) => {
+		const row = buttonRow('engine-option', label(name), values.map(v => [v, label(v)]), value, (chosen, mark) => {
 			try {
-				localStorage.setItem(key(name), select.value);
+				localStorage.setItem(key(name), chosen);
 			} catch (e) {
 				console.warn(e);
 			}
-			root.setAttribute(prefix + name, select.value);
+			root.setAttribute(prefix + name, chosen);
+			mark(chosen);
 		});
-		return select;
+		row.dataset.option = name;
+		return row;
 	};
 
 	addEventListener('rl-view-model', event => {
@@ -81,20 +108,22 @@
 		if ('SystemDropDown' !== view.viewModelTemplateID) {
 			return;
 		}
-		const toggle = view.viewModelDom.querySelector('.color-scheme-toggle');
-		if (!toggle) {
+		// themes without light and dark have no toggle: then go above Logout, the last entry
+		const anchor = view.viewModelDom.querySelector('.color-scheme-toggle')
+			|| view.viewModelDom.querySelector('menu > li:last-of-type');
+		if (!anchor) {
 			return;
 		}
 		const item = document.createElement('li');
-		item.className = 'dividerbar themes-engine';
+		item.className = 'dividerbar color-scheme-toggle themes-engine';
 		item.setAttribute('role', 'presentation');
-		item.style.cssText = 'display:flex;flex-direction:column;padding:6px 8px';
-		// a click would close the menu before the list opens
+		item.style.cssText = 'display:flex;flex-direction:column;gap:4px';
+		// a click would close the menu
 		item.addEventListener('click', e => e.stopPropagation());
 
-		const render = () => item.replaceChildren(layoutSelect(), ...apply().map(optionSelect));
+		const render = () => item.replaceChildren(layoutRow(), ...apply().map(optionRow));
 		render();
-		toggle.before(item);
+		anchor.before(item);
 
 		// SnappyMail rewrites this element when the theme is changed
 		const style = document.getElementById('app-theme-style');

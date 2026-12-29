@@ -3,9 +3,9 @@
 A [SnappyMail](https://github.com/the-djmaze/snappymail) plugin for what a theme
 cannot do, because a theme is only CSS.
 
-It adds a layout select (no split, vertical split, horizontal split) to the
-account menu, above the light and dark buttons. Changing it saves the setting and
-reloads the page. Phones always show one pane, so it is hidden there. It works
+It adds layout buttons (no split, vertical split, horizontal split) to the
+account menu, above the light and dark ones. Pressing one saves the setting and
+reloads the page. Phones always show one pane, so they are hidden there. It works
 with any theme.
 
 ![account menu](docs/menu.png)
@@ -26,7 +26,7 @@ html[data-engine-density="compact"] .messageListItem { padding: 2px 0; }
 html[data-engine-accent="green"] { --accent: #2e7d32; }
 ```
 
-The plugin shows a select for each in the account menu and sets
+The plugin shows a row of buttons for each in the account menu and sets
 `data-engine-<name>="<value>"` on `<html>`. The choice is kept per theme in the
 browser. Names and values are `a-z`, `0-9` and `-`, starting with a letter.
 
